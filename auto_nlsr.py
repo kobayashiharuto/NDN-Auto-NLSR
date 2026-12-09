@@ -349,12 +349,16 @@ def run_remote(host: Host, script: str, timeout: int = 120) -> Result:
     """ホストのコンテナ内で bash スクリプトを実行する。"""
     cmd, cwd = build_command(host)
     try:
-        p = subprocess.run(cmd, input=script, text=True, capture_output=True, timeout=timeout, cwd=cwd)
+        # バイト列で渡す。テキストモードだと Windows で改行が CRLF に変換され、bash が解釈できなくなる。
+        data = script.replace("\r\n", "\n").encode("utf-8")
+        p = subprocess.run(cmd, input=data, capture_output=True, timeout=timeout, cwd=cwd)
     except subprocess.TimeoutExpired:
         return Result(False, "", f"{timeout} 秒でタイムアウトしました")
     except (FileNotFoundError, NotADirectoryError) as e:
         return Result(False, "", str(e))
-    return Result(p.returncode == 0, p.stdout.strip(), p.stderr.strip())
+    out = p.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").strip()
+    err = p.stderr.decode("utf-8", errors="replace").replace("\r\n", "\n").strip()
+    return Result(p.returncode == 0, out, err)
 
 
 def on_all(net: Network, make_script, timeout: int = 120) -> dict[str, Result]:
@@ -554,11 +558,15 @@ def write_generated(net: Network, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for host in net.hosts.values():
         path = out_dir / f"{host.name}.conf"
-        path.write_text(render_conf(net, host))
+        path.write_text(render_conf(net, host), encoding="utf-8", newline="\n")
         print(f"  {path}")
 
 
 def main() -> int:
+    # Windows でコンソールの文字コードに無い文字 (✓ など) があっても落ちないようにする
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="NLSR の設定を配って起動し、疎通まで確認する")
     parser.add_argument("config", type=Path, nargs="?", default=Path("network.toml"), help="ホストと辺を書いた TOML ファイル (既定: network.toml)")
     parser.add_argument("--show", action="store_true", help="設定ファイルの接続情報を表示するだけで、ホストには触らない")
