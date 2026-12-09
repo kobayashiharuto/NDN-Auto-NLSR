@@ -1,0 +1,46 @@
+# auto_nlsr.py に渡す設定の例。コピーして network.toml として使う。
+
+# ホストへの入り方は、ホストごとに次のどちらかで書く。
+#   docker exec で入る場合        : container = "<コンテナ名>"
+#   docker compose exec で入る場合: compose_dir = "<compose ファイルのあるディレクトリ>" と service = "<サービス名>"
+# 実際に実行されるコマンドは `python3 auto_nlsr.py --show` で確認できる。
+
+[defaults]
+user = "ubuntu"        # SSH のユーザー名 (省略すると ~/.ssh/config や現在のユーザーに任せる)
+# docker = "sudo docker"   # docker に sudo が要るホスト向け
+# ssh_port = 22
+# ndn_port = 6363          # NFD の TCP ポートが既定 (6363) でないとき
+# network = "/ndn"         # NLSR の network (全ホスト共通)
+# site = "/waseda"         # NLSR の site (全ホスト共通)
+# cost = 10                # リンクコストの既定値
+
+# name    : NLSR のルータ名になる (/ndn/waseda/%C1.Router/<name>)
+# address : 他のホストがこのホストの NFD に届くためのアドレス。SSH の接続先にも使う
+[[hosts]]
+name = "router1"
+address = "192.168.10.11"
+container = "ndn"
+
+[[hosts]]
+name = "router2"
+address = "192.168.10.12"
+compose_dir = "/home/ubuntu/ndn"
+service = "ndn-main"
+
+[[hosts]]
+name = "producer1"
+address = "192.168.10.13"
+container = "ndn-producer"
+# ホストごとに書ける項目:
+# ssh = "lab-producer1"            # SSH の接続先を直接指定 (~/.ssh/config の Host 名など)
+# face_uri = "udp4://192.168.10.13:6363"
+
+# つなぐホストの組。双方向に設定される
+[[links]]
+a = "router1"
+b = "router2"
+
+[[links]]
+a = "producer1"
+b = "router1"
+# cost = 20

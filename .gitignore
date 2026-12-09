@@ -1,0 +1,9 @@
+# 実ホストの接続情報 (共有するのは network.example.toml だけ)
+network.toml
+generated/
+
+# 参考にした別プロジェクトの作業コピー (別リポジトリ)
+NDN-network-generator/
+
+__pycache__/
+.DS_Store
